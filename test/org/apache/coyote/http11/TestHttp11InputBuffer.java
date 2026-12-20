@@ -854,6 +854,60 @@ public class TestHttp11InputBuffer extends TomcatBaseTest {
 
 
     @Test
+    public void testInvalidContentLength01() {
+        doTestInvalidContentLength("Content-Length: 12\u000734" + SimpleHttpClient.CRLF);
+    }
+
+
+    @Test
+    public void testInvalidContentLength02() {
+        // Bare CR - must not be silently dropped to give a length of 1234
+        doTestInvalidContentLength("Content-Length: 12\r34" + SimpleHttpClient.CRLF);
+    }
+
+
+    @Test
+    public void testInvalidContentLength03() {
+        // Bare CR at the end of one read and the value continuing in the next
+        doTestInvalidContentLength("Content-Length: 12\r", "34" + SimpleHttpClient.CRLF);
+    }
+
+
+    @Test
+    public void testInvalidContentLength04() {
+        // Rest of the invalid line only arrives in the next read
+        doTestInvalidContentLength("Content-Length: 12\r3", "4" + SimpleHttpClient.CRLF);
+    }
+
+
+    @Test
+    public void testInvalidContentLength05() {
+        doTestInvalidContentLength("Content-Length: 12\u007f34" + SimpleHttpClient.CRLF);
+    }
+
+
+    private void doTestInvalidContentLength(String... contentLengthParts) {
+        String[] request = new String[contentLengthParts.length];
+        request[0] =
+                "POST /test HTTP/1.1" + SimpleHttpClient.CRLF +
+                "Host: localhost:8080" + SimpleHttpClient.CRLF +
+                contentLengthParts[0];
+        for (int i = 1; i < contentLengthParts.length; i++) {
+            request[i] = contentLengthParts[i];
+        }
+        request[request.length - 1] +=
+                "Connection: close" + SimpleHttpClient.CRLF +
+                SimpleHttpClient.CRLF;
+
+        InvalidClient client = new InvalidClient(request);
+
+        client.doRequest();
+        assertTrue(client.getResponseLine(), client.isResponse400());
+        assertTrue(client.isResponseBodyOK());
+    }
+
+
+    @Test
     public void testInvalidHeaderValueBareCR() {
         doTestInvalidHeaderValue("ab\rcd");
     }
